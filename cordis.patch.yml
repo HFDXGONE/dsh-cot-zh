@@ -1,0 +1,5 @@
+# dsh-cot-zh bundle patch. The row activates the package; client.js does all the work.
+# Override `config` in a higher-priority layer, or toggle the bundle in Plugin Manager.
+- insert:
+    - id: cot-zh
+      name: dsh-cot-zh

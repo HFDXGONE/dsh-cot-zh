@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Reasoning translation into Chinese",
+    "description": "Replaces the expanded Think body with a Simplified Chinese machine translation and keeps the original one click away. While the agent writes, each completed paragraph turns Chinese as soon as Microsoft answers; the paragraph still streaming stays English. One toolbar button switches between 查看原文 and 查看译文, and a failed paragraph shows the original with a 重试 button. Translation runs in the browser against edge.microsoft.com, so reasoning text leaves this machine to Microsoft; this endpoint needs no account or key, and paragraphs are cached in the browser's localStorage. Only the expanded body is translated: the collapsed Think summary line stays as written, and the raw session text is never modified. Turn the bundle off to restore the untouched reasoning body.",
+    "detail": "docs/DETAIL.md"
+  }
+}
