@@ -17,7 +17,8 @@ window.__ModuleLoader__.load({
     const ENDPOINT = 'https://edge.microsoft.com/translate/translatetext'
     const TARGET = 'zh-Hans'
     const MAX_REQUEST_CHARS = 3000
-    const CONCURRENCY = 3
+    const MIN_CHUNK_CHARS = 160
+    const CONCURRENCY = 4
     const STORE_PREFIX = 'dsh-cot-zh:v1:'
     const MAX_STORE_ENTRIES = 400
 
@@ -122,23 +123,61 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Split display text into paragraphs, keeping the blank-line separators so the
-     * rendered result keeps the original layout.
+     * Split display text into segments at sentence and paragraph boundaries, keeping
+     * the whitespace that followed each one so the rendered result keeps its layout.
      * @param text - reasoning text, possibly still streaming.
-     * @returns paragraph bodies with the separator that followed each one.
+     * @returns segments with the separator that followed each one; the final segment
+     *   stays open until the text ends on a boundary.
      */
-    function splitBlocks(text) {
-      const blocks = []
-      const separator = /(\r?\n[\t ]*\r?\n+)/g
+    function splitSegments(text) {
+      const segments = []
+      const boundary = /([.!?…]["'”’)\]]*)(\s+)|(\r?\n[\t ]*\r?\n+)/g
       let cursor = 0
-      let match = separator.exec(text)
+      let match = boundary.exec(text)
       while (match !== null) {
-        blocks.push({ body: text.slice(cursor, match.index), gap: match[0], closed: true })
+        const terminatorEnd = match[1] === undefined ? match.index : match.index + match[1].length
+        const gap = text.slice(terminatorEnd, match.index + match[0].length)
+        if (terminatorEnd > cursor) {
+          segments.push({ body: text.slice(cursor, terminatorEnd), gap, closed: true })
+        }
         cursor = match.index + match[0].length
-        match = separator.exec(text)
+        match = boundary.exec(text)
       }
-      blocks.push({ body: text.slice(cursor), gap: '', closed: false })
-      return blocks
+      if (cursor < text.length) segments.push({ body: text.slice(cursor), gap: '', closed: false })
+      return segments
+    }
+
+    /** Build one translation unit from consecutive segments. */
+    function makeUnit(parts, closed) {
+      let body = parts[0].body
+      for (let index = 1; index < parts.length; index += 1) {
+        body += parts[index - 1].gap + parts[index].body
+      }
+      return { body, gap: parts[parts.length - 1].gap, closed, parts }
+    }
+
+    /**
+     * Group segments into translation units, so a burst of short sentences costs one
+     * request instead of one request each, while a long paragraph still splits into
+     * units that can be translated in parallel.
+     * @param text - reasoning text, possibly still streaming.
+     * @param running - whether more text is still arriving.
+     * @returns units with the separator that followed each one.
+     */
+    function chunks(text, running) {
+      const units = []
+      let parts = []
+      let size = 0
+      for (const segment of splitSegments(text)) {
+        parts.push(segment)
+        size += segment.body.length
+        if (!segment.closed || size < MIN_CHUNK_CHARS) continue
+        units.push(makeUnit(parts, true))
+        parts = []
+        size = 0
+      }
+      if (parts.length > 0) units.push(makeUnit(parts, !running))
+      return units
     }
 
     /**
@@ -222,10 +261,10 @@ window.__ModuleLoader__.load({
 
       function wanted() {
         const sources = []
-        for (const block of splitBlocks(text)) {
-          const source = block.body.trim()
+        for (const unit of chunks(text, running)) {
+          if (!unit.closed) continue
+          const source = unit.body.trim()
           if (source === '' || source.length < 2) continue
-          if (!block.closed && running) continue
           if (!/[A-Za-z]{2}/u.test(source)) continue
           sources.push(source)
         }
@@ -235,15 +274,15 @@ window.__ModuleLoader__.load({
       function emit() {
         if (disposed) return
         let output = ''
-        for (const block of splitBlocks(text)) {
-          const source = block.body.trim()
+        for (const unit of chunks(text, running)) {
+          const source = unit.body.trim()
           const translated = source === '' ? undefined : recall(source)
           if (translated === undefined) {
-            output += block.body + block.gap
+            output += unit.body + unit.gap
             continue
           }
-          const indent = block.body.slice(0, block.body.length - block.body.trimStart().length)
-          output += indent + translated + block.gap
+          const indent = unit.body.slice(0, unit.body.length - unit.body.trimStart().length)
+          output += indent + translated + unit.gap
         }
         publish({ text: output, pending: queue.length > 0 || active > 0, failed: failed.size > 0 })
       }
@@ -390,7 +429,7 @@ window.__ModuleLoader__.load({
         }, ReasoningBodyZh))
       },
       /** Test seam: the pure helpers, unused by the running application. */
-      __internals: { splitBlocks, chop, recall, remember, requestParagraph, createEngine },
+      __internals: { splitSegments, chunks, chop, recall, remember, requestParagraph, createEngine },
     }
   },
 })
