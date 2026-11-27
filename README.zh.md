@@ -45,3 +45,8 @@
 - 不保护术语、代码标识符：机翻可能改动行内变量名。
 - 微软该接口无 SLA，网络受限或限流时会走到失败态，需要“重试”。
 - DSH 自带的实验性 bundle `@deepseek-ai/dsh-experimental-cot-translation-bundle` 同样占用该插槽；二者同时启用会争用同一个正文位置，请只保留一个。
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)：随便用、随便改、可以商用，保留版权声明即可，不提供任何担保。
+

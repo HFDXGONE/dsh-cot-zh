@@ -1,6 +1,6 @@
 {
   "name": "dsh-cot-zh",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Machine-translates the expanded reasoning body into Simplified Chinese in the browser.",
   "type": "module",
   "main": "./index.js",
@@ -31,7 +31,8 @@
     "docs",
     "icon.svg",
     "README.md",
-    "README.zh.md"
+    "README.zh.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {

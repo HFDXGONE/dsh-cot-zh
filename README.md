@@ -43,3 +43,8 @@ A single-package bundle with no build step and no runtime dependencies:
 - No glossary protection: machine translation may rewrite inline identifiers.
 - Microsoft's endpoint has no SLA; a blocked network or a rate limit ends in the failure state and needs a retry.
 - DSH's experimental bundle `@deepseek-ai/dsh-experimental-cot-translation-bundle` occupies the same slot; enabling both makes them compete for one body position, so keep only one.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Use it, change it, ship it commercially - just keep the copyright notice. No warranty.
+
